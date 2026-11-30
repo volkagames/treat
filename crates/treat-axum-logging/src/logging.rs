@@ -19,12 +19,14 @@ type ErrorLogger = fn(&dyn ApiErrorHandler);
 #[derive(Clone, Copy, Debug)]
 pub struct LoggingLayer<L = ErrorLogger> {
     error_handler: L,
+    bare_server_errors: bool,
 }
 
 impl LoggingLayer {
     pub fn new() -> Self {
         Self {
             error_handler: error_log as ErrorLogger,
+            bare_server_errors: false,
         }
     }
 }
@@ -36,7 +38,35 @@ where
     /// Swap the default logger for `error_handler` — e.g. [`info_log`] or
     /// [`debug_log`], or a closure of your own.
     pub fn with_error_logger(error_handler: L) -> Self {
-        Self { error_handler }
+        Self {
+            error_handler,
+            bare_server_errors: false,
+        }
+    }
+
+    /// Also log at `error!` a response whose status is a server error (`5xx`)
+    /// and that carries no [`ApiErrorHandler`]: a panic caught by a layer
+    /// below, an extractor's or a framework's own `500`, a handler answering a
+    /// bare status. Every failure treat builds carries its error, so such an
+    /// answer has no failure behind it to log, and is a defect to look at.
+    ///
+    /// Off by default. The line carries no fields of its own: the request
+    /// span already records the method, URI and status. A response that does
+    /// carry an error goes to the error logger alone, whatever its status, so
+    /// one failure is never logged twice.
+    ///
+    /// The layer judges every response it wraps. A route that answers `5xx`
+    /// by design — a readiness probe's `503` while draining — belongs outside
+    /// it: layer only the router whose `5xx` is always a defect.
+    ///
+    /// ```
+    /// # use treat_axum_logging::LoggingLayer;
+    /// let layer = LoggingLayer::new().log_bare_server_errors();
+    /// ```
+    #[must_use]
+    pub fn log_bare_server_errors(mut self) -> Self {
+        self.bare_server_errors = true;
+        self
     }
 }
 
@@ -56,6 +86,7 @@ where
         LoggingMiddleware {
             state: inner,
             error_handler: self.error_handler.clone(),
+            bare_server_errors: self.bare_server_errors,
         }
     }
 }
@@ -65,6 +96,7 @@ where
 pub struct LoggingMiddleware<S, L = ErrorLogger> {
     state: S,
     error_handler: L,
+    bare_server_errors: bool,
 }
 
 impl<ReqBody, ResBody, S, L> Service<Request<ReqBody>> for LoggingMiddleware<S, L>
@@ -101,6 +133,7 @@ where
         // take the service that was ready
         let mut state = std::mem::replace(&mut self.state, clone);
         let error_handler = self.error_handler.clone();
+        let bare_server_errors = self.bare_server_errors;
 
         let request_span = span.clone();
         let future = async move {
@@ -108,8 +141,12 @@ where
                 Ok(response) => {
                     let response = crate::root_span_on_response_end(&request_span, response);
 
-                    if let Some(api_error) = treat_core::response_get_api_error(&response) {
-                        error_handler(api_error.as_ref());
+                    match treat_core::response_get_api_error(&response) {
+                        Some(api_error) => error_handler(api_error.as_ref()),
+                        None if bare_server_errors && response.status().is_server_error() => {
+                            tracing::error!("server error answered without a treat error");
+                        }
+                        None => {}
                     }
                     Ok(response)
                 }

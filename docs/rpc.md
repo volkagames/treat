@@ -267,6 +267,26 @@ An RPC route leaves the rest at the envelope's status, since its callers read
 own. Under `treat`'s `error-status-500` an `ApiError` without one already
 carries `500`, which is then kept: set `401`/`403` on such a refusal yourself.
 
+**Every refusal carries its failure for a logger.** Each answer in the table
+above, and `INTERNAL_ERROR` from `raw_response`, carries an `ApiError` in the
+response extensions, where a handler's failure leaves one
+(`response_get_api_error`), so a layer reading them
+([`treat-axum-logging`](frameworks.md#error-logging-layer-for-axum-treat-axum-logging))
+logs what the runtime refused with the logger the application chose, and no
+application reads its answers' bodies back to find out. The body is not
+changed by it.
+
+| Refusal with | The `ApiError` it carries |
+|--------------|---------------------------|
+| one `errors[]` entry | that entry: its code, message and `source` |
+| several entries (an input breaking several rules) | the first entry, ordered as in the body (by field); the others are in the body only |
+
+One error per answer, however many entries: they are one refused request, so a
+logger writes one line for it. Its `status()` is the one the refusal was built
+with: `415`, `413` or `422` where the table says so, else the envelope's `200`
+(also under `error-status-500`). A status given afterwards, the `400` of an
+`@http` route, is the response's alone, which the request span records.
+
 **`Content-Type` and cross-origin requests.** A browser sends a cross-origin
 request without asking the server first (a CORS preflight) only when it is a
 "simple" one — a `POST` among them — whose content type is a form's or plain

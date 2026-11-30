@@ -4,6 +4,10 @@
 //! read back from the response extensions — `treat`'s axum adapter stashes it
 //! there as a type-erased [`treat_core::ApiErrorHandler`], which is what lets
 //! this layer log a typed error without knowing the service's error-code enum.
+//! The RPC runtime (`treat-rpc`) leaves one there for the refusals it writes
+//! itself too, so the layer logs those without reading a body back. A `5xx`
+//! with no error behind it is logged at `error!` only when asked, with
+//! [`LoggingLayer::log_bare_server_errors`].
 //!
 //! The layer also opens a [root span](root_span_on_request_start) in `call`,
 //! before the inner service runs, so the whole request is tracked and everything
