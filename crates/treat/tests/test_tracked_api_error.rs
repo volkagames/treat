@@ -102,19 +102,92 @@ fn question_mark_into_erris_result_reports_the_api_error() {
     }
 
     let report = top().unwrap_err();
-    let lines: Vec<u32> = report
-        .chain()
-        .filter_map(|link| link.location())
-        .map(|l| l.line())
-        .collect();
-    assert_eq!(lines, [TOP], "one frame, at the `?` that made the report");
+    assert_eq!(
+        frame_lines(&report),
+        [TOP],
+        "one frame, at the `?` that made the report"
+    );
 
-    let e = report
-        .unwrap_recursive::<ApiError<Code>>()
-        .expect("the ApiError inside the report");
+    let e = api_error_in(&report);
     assert!(matches!(e.code(), Code::NotFound));
     assert_eq!(ApiErrorHandler::location(e).line(), RAISE);
     assert_eq!(hop_lines(e), [MID], "the conversion adds no hop to the ApiError");
+}
+
+/// Lines of the frames a report's chain carries, root first.
+fn frame_lines(report: &erris::Report) -> Vec<u32> {
+    report
+        .chain()
+        .filter_map(|link| link.location())
+        .map(|l| l.line())
+        .collect()
+}
+
+fn api_error_in(report: &erris::Report) -> &ApiError<Code> {
+    report
+        .unwrap_recursive::<ApiError<Code>>()
+        .expect("the ApiError inside the report")
+}
+
+/// A function whose signature a foreign trait dictates returns a std
+/// `Result<T, ApiError>`: a `?` on an `ApiResult` there still records its hop
+/// on the `ApiError`.
+#[test]
+fn question_mark_into_a_std_result_with_an_api_error_tracks_the_hop() {
+    const HOP: u32 = line!() + 2;
+    fn foreign() -> Result<u32, ApiError<Code>> {
+        let n = raise()?;
+        std::result::Result::Ok(n)
+    }
+
+    let e = foreign().expect_err("raise fails");
+    assert!(matches!(e.code(), Code::NotFound));
+    assert_eq!(hop_lines(&e), [HOP]);
+}
+
+/// Into a std `Result<T, Report>`, std's `?` rules apply: the hop is recorded
+/// on the `ApiError` first, then `From` makes the report, located at the same
+/// `?`.
+#[test]
+fn question_mark_into_a_std_result_with_a_report_tracks_before_converting() {
+    const HOP: u32 = line!() + 2;
+    fn foreign() -> Result<u32, erris::Report> {
+        let n = raise()?;
+        std::result::Result::Ok(n)
+    }
+
+    let report = foreign().expect_err("raise fails");
+    assert_eq!(frame_lines(&report), [HOP]);
+    assert_eq!(hop_lines(api_error_in(&report)), [HOP]);
+}
+
+/// `as_ref()` gives an `erris::Result<&T, &ApiError>`, which still takes a `?`
+/// into the same borrow (`&ApiError` is a std error); a borrow records no hop.
+#[test]
+fn question_mark_on_a_borrowed_api_error_passes_it_on_unchanged() {
+    fn peek(res: &ApiResult<u32>) -> erris::Result<&u32, &ApiError<Code>> {
+        let n = res.as_ref()?;
+        Ok(n)
+    }
+
+    let res = raise();
+    let e = peek(&res).unwrap_err();
+    assert!(std::ptr::eq(e, res.as_ref().unwrap_err()), "the same error, not a copy");
+    assert!(hop_lines(e).is_empty());
+}
+
+/// A closure over an `ApiResult` names its error type in its return type (a
+/// `?` on a typed error does not fix it, E0283); its `?` then tracks as a
+/// function's does.
+#[test]
+fn closure_with_an_api_result_return_type_tracks_the_hop() {
+    const HOP: u32 = line!() + 2;
+    let handler = || -> ApiResult<u32> {
+        let n = raise()?;
+        Ok(n)
+    };
+
+    assert_eq!(hop_lines(&handler().unwrap_err()), [HOP]);
 }
 
 #[test]
