@@ -54,6 +54,17 @@ fn run(on: bool, answer: fn() -> Response) -> Logged {
         true => LoggingLayer::with_error_logger(logger).log_bare_server_errors(),
         false => LoggingLayer::with_error_logger(logger),
     };
+    let events = drive(layer, answer);
+    let codes = codes.lock().expect("recorder poisoned").clone();
+    Logged { events, codes }
+}
+
+/// Drive one request answered by `answer` through `layer`, returning the
+/// events logged under it.
+fn drive<L>(layer: LoggingLayer<L>, answer: fn() -> Response) -> Vec<String>
+where
+    L: Fn(&dyn ApiErrorHandler) + Clone + Send + 'static,
+{
     let service = tower::service_fn(move |_: http::Request<axum::body::Body>| {
         async move { Ok::<_, std::convert::Infallible>(answer()) }
     });
@@ -72,9 +83,7 @@ fn run(on: bool, answer: fn() -> Response) -> Logged {
         });
     });
 
-    let events = events.0.lock().expect("capture lock").clone();
-    let codes = codes.lock().expect("recorder poisoned").clone();
-    Logged { events, codes }
+    events.0.lock().expect("capture lock").clone()
 }
 
 fn bare_500() -> Response {
@@ -90,13 +99,16 @@ fn on_a_bare_server_error_is_logged_at_error() {
     assert!(logged.codes.is_empty(), "{:?}", logged.codes);
 }
 
-// Mutation: the switch on by default (`new`/`with_error_logger` setting it
-// `true`) → a line appears for an application that never asked for it.
+// Mutation: the switch on by default (`new` or `with_error_logger` setting
+// it `true`) → a line appears for an application that never asked for it.
+// Each constructor sets it on its own, so each is driven.
 #[test]
 fn off_a_bare_server_error_is_not_logged() {
     let logged = run(false, bare_500);
+    assert!(logged.events.is_empty(), "with_error_logger: {:?}", logged.events);
 
-    assert!(logged.events.is_empty(), "{:?}", logged.events);
+    let events = drive(LoggingLayer::new(), bare_500);
+    assert!(!events.iter().any(|event| event.contains(BARE)), "new: {events:?}");
 }
 
 // Mutation: the bare-error test no longer asking for an absent error (the

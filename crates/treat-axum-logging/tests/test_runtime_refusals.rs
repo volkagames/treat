@@ -11,7 +11,8 @@ use std::fmt;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 use tower::{Layer, ServiceExt};
-use treat_axum_logging::LoggingLayer;
+use tracing_subscriber::layer::SubscriberExt;
+use treat_axum_logging::{LoggingLayer, error_log};
 use treat_core::{ApiErrorHandler, error};
 use treat_rpc::server::QueryField;
 use treat_rpc::{HttpSpec, Narrow, Runtime, RuntimeCodes, Undeclared, WireEnum};
@@ -176,7 +177,8 @@ fn body_codes(body: &serde_json::Value) -> Vec<&str> {
 }
 
 // Mutation: drop `response_put_api_error` from the runtime's envelope builder
-// → nothing is logged. Putting one error per entry would log twice.
+// → nothing is logged. The extensions hold one value per type, so putting one
+// error per entry would still log once, but the last violation, not the first.
 #[tokio::test]
 async fn an_input_breaking_rules_is_logged_once_with_its_first_violation() {
     let answer = through_layer(
@@ -272,6 +274,45 @@ async fn the_runtimes_own_failure_is_logged_once() {
     assert_eq!(answer.status, 200);
     assert_eq!(body_codes(&answer.body), [INTERNAL]);
     assert_eq!(answer.seen, [(INTERNAL.to_string(), Some("boom".to_string()))]);
+}
+
+/// The level of each line the default `error_log` writes for the error
+/// `response` carries.
+fn default_log_level(response: &Response) -> Vec<String> {
+    let carried = treat_core::response_get_api_error(response).expect("a carried error");
+    let levels: Arc<Mutex<Vec<String>>> = Arc::default();
+    let subscriber = tracing_subscriber::registry().with(Levels(Arc::clone(&levels)));
+    tracing::subscriber::with_default(subscriber, || error_log(carried.as_ref()));
+    levels.lock().expect("capture lock").clone()
+}
+
+/// Records the level of each event.
+struct Levels(Arc<Mutex<Vec<String>>>);
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Levels {
+    fn on_event(&self, event: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
+        self.0
+            .lock()
+            .expect("capture lock")
+            .push(event.metadata().level().to_string());
+    }
+}
+
+// The default logger tells a server fault from a refused input by the
+// carried error's source. Mutation: `internal_failure` carrying no cause →
+// `DEBUG`, a fault logged like a routine refusal; a cause on every refusal →
+// `ERROR` for the refused input.
+#[test]
+fn the_default_logger_writes_the_runtimes_own_failure_at_error_and_a_refused_input_at_debug() {
+    let violations = Input {
+        email: "nope".to_string(),
+        name: "x".to_string(),
+    }
+    .validate()
+    .expect_err("an input breaking a rule");
+
+    assert_eq!(default_log_level(&Rt::internal_failure("boom")), ["ERROR"]);
+    assert_eq!(default_log_level(&Rt::invalid_input(&violations)), ["DEBUG"]);
 }
 
 // A code the operation does not declare is narrowed to `internal_error`, an

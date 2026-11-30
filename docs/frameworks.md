@@ -393,7 +393,9 @@ What reaches the error logger, and what does not:
 | Answer | Logged by |
 | ------ | --------- |
 | a handler's `ApiError`, at any status | the error logger, once |
-| a refusal the RPC runtime writes itself (an input breaking its rules, a query, form or path that does not read, `INTERNAL_ERROR`) | the error logger, once, as its first `errors[]` entry ([rpc](rpc.md#server-rpc-server)) |
+| a refusal the RPC runtime writes itself (an input breaking its rules, a query, form or path that does not read) | the error logger, once, as its first `errors[]` entry ([rpc](rpc.md#server-rpc-server)); `error_log` writes it at `debug!` |
+| the RPC runtime's own `INTERNAL_ERROR` | the error logger, once; it carries a cause, so `error_log` writes it at `error!` |
+| `ApiValidated`'s validation rejection | nothing is logged |
 | an `ApiResponse` the application builds with `errors[]` | nothing: put an error with `response_put_api_error`, or return the `ApiError` |
 | a `5xx` with no `treat` error | `error!` with `log_bare_server_errors()`, else nothing |
 | an `Err` from the inner service | `error!("response error")` |

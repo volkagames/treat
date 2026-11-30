@@ -65,6 +65,10 @@ impl<R: RuntimeCodes> Runtime<R> {
 
     /// The envelope for a failure that is this server's own fault, with
     /// [`RuntimeCodes::INTERNAL_ERROR`].
+    ///
+    /// The `ApiError` it carries for a logging layer has a source, which the
+    /// body does not: a fault of the server is logged as one (`error!` under
+    /// `treat-axum-logging`'s default logger), not like a refused input.
     #[track_caller]
     pub fn internal_failure(message: &str) -> Response {
         let entry = ErrorMessage {
@@ -72,7 +76,8 @@ impl<R: RuntimeCodes> Runtime<R> {
             message: Some(message.to_string()),
             ..Default::default()
         };
-        Self::envelope_refusal(R::INTERNAL_ERROR, vec![entry])
+        let cause = treat_core::erris::Report::from_message("the RPC runtime could not build its answer");
+        Self::envelope_refusal_caused(R::INTERNAL_ERROR, vec![entry], Some(cause))
     }
 
     /// The envelope of a refusal the runtime writes itself, `entries` its
@@ -94,10 +99,25 @@ impl<R: RuntimeCodes> Runtime<R> {
     /// given afterwards ([`http_status`]) is the response's, not the error's.
     #[track_caller]
     pub(crate) fn envelope_refusal(code: R, entries: Vec<ErrorMessage>) -> Response {
+        Self::envelope_refusal_caused(code, entries, None)
+    }
+
+    /// [`envelope_refusal`](Self::envelope_refusal), the carried error with
+    /// `cause` as its source. The cause never reaches the body: a logger reads
+    /// it to tell a fault of the server from a refused request.
+    #[track_caller]
+    fn envelope_refusal_caused(
+        code: R,
+        entries: Vec<ErrorMessage>,
+        cause: Option<treat_core::erris::Report>,
+    ) -> Response {
         // Never empty where the runtime calls this; an empty list would still
         // be refused under `code`, with no words of its own.
         let first = entries.first().cloned().unwrap_or_default();
-        let carried = carried_error(code, first);
+        let mut carried = carried_error(code, first);
+        if let Some(cause) = cause {
+            carried = carried.with_source(cause);
+        }
         let envelope: ApiResponse<NoData> = failure(entries);
         let mut response = envelope.into_response();
         response_put_api_error(&mut response, carried);

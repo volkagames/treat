@@ -47,8 +47,9 @@ where
     /// Also log at `error!` a response whose status is a server error (`5xx`)
     /// and that carries no [`ApiErrorHandler`]: a panic caught by a layer
     /// below, an extractor's or a framework's own `500`, a handler answering a
-    /// bare status. Every failure treat builds carries its error, so such an
-    /// answer has no failure behind it to log, and is a defect to look at.
+    /// bare status. Every failure the RPC runtime builds carries its error, so
+    /// such an answer has no failure behind it to log, and is a defect to look
+    /// at.
     ///
     /// Off by default. The line carries no fields of its own: the request
     /// span already records the method, URI and status. A response that does
