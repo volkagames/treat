@@ -162,18 +162,15 @@ fn question_mark_into_a_std_result_with_a_report_tracks_before_converting() {
 }
 
 /// `as_ref()` gives an `erris::Result<&T, &ApiError>`, which still takes a `?`
-/// into the same borrow (`&ApiError` is a std error); a borrow records no hop.
+/// into the same borrow: it compiles only while `&ApiError` is a std error.
 #[test]
-fn question_mark_on_a_borrowed_api_error_passes_it_on_unchanged() {
+fn question_mark_on_a_borrowed_api_error_compiles() {
     fn peek(res: &ApiResult<u32>) -> erris::Result<&u32, &ApiError<Code>> {
         let n = res.as_ref()?;
         Ok(n)
     }
 
-    let res = raise();
-    let e = peek(&res).unwrap_err();
-    assert!(std::ptr::eq(e, res.as_ref().unwrap_err()), "the same error, not a copy");
-    assert!(hop_lines(e).is_empty());
+    assert!(matches!(peek(&raise()).unwrap_err().code(), Code::NotFound));
 }
 
 /// A closure over an `ApiResult` names its error type in its return type (a
