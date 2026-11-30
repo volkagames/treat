@@ -316,20 +316,24 @@ What a `?` does depends on what it passes on and where (erris 4 rules;
 |---------------|-------------------------|--------|
 | an `ApiResult` | an `ApiResult` | the `ApiError` passes on; the hop is recorded on it |
 | an `ApiResult` | `erris::Result<T>` | a `Report` located at the `?`, holding the `ApiError` (its code, raise location and hops) as its cause |
-| an `ApiResult` | a std `Result<T, ApiError<C>>`, where a foreign trait dictates the signature | the hop is recorded on the `ApiError` |
+| an `ApiResult` | a std `Result<T, ApiError<C>>` | the hop is recorded on the `ApiError` |
 | an `ApiResult` | a std `Result<T, Report>` | the hop is recorded on the `ApiError`, then it becomes a `Report` located at the same `?` |
 | `.as_ref()` of an `ApiResult` | `erris::Result<&T, &ApiError<C>>` | the same borrowed error passes on; a borrow records no hop |
-| an `erris::Result<T>` (a `Report`) | an `ApiResult` | does not compile: name the code at that step with `wrap_api_error` / `wrap_api_code` (or `map_err`), which keeps the report as the source |
+| an `erris::Result<T>` (a `Report`) | an `ApiResult` | does not compile: name the code at that step with `wrap_api_error` / `wrap_api_code`, which keep the report as the source |
+
+The std `Result` rows are for functions whose signature a foreign trait
+dictates (`FromStr`, a serde impl).
 
 A report never turns into an `ApiError` by itself because only the step that
 failed knows which code to give it. A blanket conversion could only guess
 (`internal`, most likely), and every `?` in a handler would take that guess
 silently.
 
-A closure or an async block over an `ApiResult` names its error type in its
-return type (`|| -> ApiResult<u32> { .. }`). A `?` on a typed error does not fix
-it, since any type with a `From` for the error would fit (E0283). A `?` on a
-`Report` does fix it, to `erris::Result<T>`.
+A closure or an async block over an `ApiResult` names its error type: a closure
+in its return type (`|| -> ApiResult<u32> { .. }`), an async block in its final
+`ApiResult::<u32>::Ok(..)`. A `?` on a typed error does not fix it, since any
+type with a `From` for the error would fit (E0283). A `?` on a `Report` does fix
+it, to `erris::Result<T>`.
 
 ## Span traces
 
