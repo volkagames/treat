@@ -297,6 +297,12 @@ async fn get_user(Path(id): Path<u64>) -> ApiResult<ApiResponse<User>> {
 }
 ```
 
+A `?` on an `ApiResult` inside a function returning `erris::Result<T>` makes a
+`Report` that keeps the `ApiError` as its cause. The other way, a report becomes
+an `ApiError` only where the code is named (`wrap_api_error`, `wrap_api_code`):
+a bare `?` does not compile. The full set of rules is in
+[docs/errors.md](docs/errors.md#the-tracked-feature-nightly).
+
 A hop, whether from `?` under `tracked` or from an explicit `track()` /
 `track_api_error()`, is a `&'static Location` pushed onto the error's `hops()`.
 It does not touch the source chain, so it captures no span trace or backtrace,

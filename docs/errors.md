@@ -309,6 +309,28 @@ error of an `erris::Result<T, ApiError<C>>`, every `?` records its hop as
 and with `axum` such a result is an axum response. It changes `erris::Result`
 for the whole build, so it is not additive; it needs a nightly toolchain.
 
+What a `?` does depends on what it passes on and where (erris 4 rules;
+`ApiResult<T>` is `erris::Result<T, ApiError<C>>`):
+
+| The `?` is on | In a function returning | Result |
+|---------------|-------------------------|--------|
+| an `ApiResult` | an `ApiResult` | the `ApiError` passes on; the hop is recorded on it |
+| an `ApiResult` | `erris::Result<T>` | a `Report` located at the `?`, holding the `ApiError` (its code, raise location and hops) as its cause |
+| an `ApiResult` | a std `Result<T, ApiError<C>>`, where a foreign trait dictates the signature | the hop is recorded on the `ApiError` |
+| an `ApiResult` | a std `Result<T, Report>` | the hop is recorded on the `ApiError`, then it becomes a `Report` located at the same `?` |
+| `.as_ref()` of an `ApiResult` | `erris::Result<&T, &ApiError<C>>` | the same borrowed error passes on; a borrow records no hop |
+| an `erris::Result<T>` (a `Report`) | an `ApiResult` | does not compile: name the code at that step with `wrap_api_error` / `wrap_api_code` (or `map_err`), which keeps the report as the source |
+
+A report never turns into an `ApiError` by itself because only the step that
+failed knows which code to give it. A blanket conversion could only guess
+(`internal`, most likely), and every `?` in a handler would take that guess
+silently.
+
+A closure or an async block over an `ApiResult` names its error type in its
+return type (`|| -> ApiResult<u32> { .. }`). A `?` on a typed error does not fix
+it, since any type with a `From` for the error would fit (E0283). A `?` on a
+`Report` does fix it, to `erris::Result<T>`.
+
 ## Span traces
 
 A span trace records the `tracing` spans that were open when an error was
@@ -323,7 +345,7 @@ fails silently: nothing errors, the trace is just not there.
 
 ```toml
 [dependencies]
-treat = { version = "0.27", features = ["axum", "spantrace"] }
+treat = { version = "0.28", features = ["axum", "spantrace"] }
 tracing-error = "0.2"
 tracing-subscriber = "0.3"
 ```

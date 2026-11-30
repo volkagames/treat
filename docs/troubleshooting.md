@@ -69,6 +69,17 @@ across the whole build, your own code included. A dependency that enables
 `treat/tracked` (or `erris/tracked`) changes `erris::Result` for you too, so
 enable it in the application, deliberately, and not in a library.
 
+## `?` errors under `tracked`
+
+| Error | Where | Fix |
+|-------|-------|-----|
+| E0277 `?` couldn't convert the error: `erris::Report: std::error::Error` is not satisfied | a `?` on an `erris::Result<T>` in a function returning `erris::Result<T, ApiError<C>>` | name the code at that step: `.wrap_api_error(code)?` or `.wrap_api_code(code)?`, which keeps the report as the source |
+| E0283 type annotations needed on a closure's or an async block's `Ok(..)` | its only `?` is on an `ApiResult` | a return type on the closure (`\|\| -> ApiResult<T> { .. }`), or `ApiResult::<T>::Ok(..)` |
+| E0277 `&mut ApiError<C>: std::error::Error` is not satisfied | a `?` on `.as_mut()` of an `ApiResult` | `?` on the owned result, or `.as_ref()` |
+
+See [errors.md](errors.md#the-tracked-feature-nightly) for what each `?`
+does.
+
 ## Publishing the workspace
 
 `just publish` runs `cargo publish --workspace`, which orders the seven
