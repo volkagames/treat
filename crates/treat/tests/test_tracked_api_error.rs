@@ -84,6 +84,39 @@ fn std_result_with_an_api_error_is_tracked() {
     assert_eq!(hop_lines(&hop().unwrap_err()), [HOP]);
 }
 
+/// A `?` on an `ApiResult` inside a function returning `erris::Result<T>`
+/// turns the `ApiError` into a `Report`, as any std error becomes one: the
+/// report is located once, at that `?`, and keeps the `ApiError` with the code
+/// and the hops it had collected.
+#[test]
+fn question_mark_into_erris_result_reports_the_api_error() {
+    const MID: u32 = line!() + 2;
+    fn mid() -> ApiResult<u32> {
+        let n = raise()?;
+        Ok(n)
+    }
+    const TOP: u32 = line!() + 2;
+    fn top() -> erris::Result<u32> {
+        let n = mid()?;
+        Ok(n)
+    }
+
+    let report = top().unwrap_err();
+    let lines: Vec<u32> = report
+        .chain()
+        .filter_map(|link| link.location())
+        .map(|l| l.line())
+        .collect();
+    assert_eq!(lines, [TOP], "one frame, at the `?` that made the report");
+
+    let e = report
+        .unwrap_recursive::<ApiError<Code>>()
+        .expect("the ApiError inside the report");
+    assert!(matches!(e.code(), Code::NotFound));
+    assert_eq!(ApiErrorHandler::location(e).line(), RAISE);
+    assert_eq!(hop_lines(e), [MID], "the conversion adds no hop to the ApiError");
+}
+
 #[test]
 fn ok_responds_with_success() {
     fn handler() -> ApiResult<ApiResponse<u32>> {
