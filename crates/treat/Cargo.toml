@@ -56,7 +56,7 @@ treat-rpc = { workspace = true, optional = true }
 treat-tower = { workspace = true, optional = true }
 
 [dev-dependencies]
-actix-web = { version = "4.17", default-features = false, features = ["macros", "compress-brotli", "compress-gzip", "compress-zstd", "cookies", "unicode", "compat", "ws"] }
+actix-web = { version = "4.17", default-features = false, features = ["macros", "compress-brotli", "compress-gzip", "compress-zstd", "unicode", "compat", "ws"] }
 axum = "0.8"
 criterion = "0.8"
 erris = { workspace = true }
