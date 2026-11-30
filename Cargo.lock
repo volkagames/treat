@@ -808,9 +808,9 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "erris"
-version = "3.4.1"
+version = "4.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef9ee4c46c12cdf15ef6f08974486daac07d9cbff2e683560235943cfa01407e"
+checksum = "e7647dd2f56c212bf92a8fff445e12f66806427704c7d34b73200ae32db24488"
 dependencies = [
  "axum-core",
  "erris-meta",

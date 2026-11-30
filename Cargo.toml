@@ -13,7 +13,7 @@ rust-version = "1.88"
 version = "0.27.2"
 
 [workspace.dependencies]
-erris = { version = "3.4", default-features = false }
+erris = { version = "4.0", default-features = false }
 treat-actix = { path = "crates/treat-actix", version = "=0.27.2" }
 treat-core = { path = "crates/treat-core", version = "=0.27.2" }
 treat-derive = { path = "crates/treat-derive", version = "=0.27.2" }
