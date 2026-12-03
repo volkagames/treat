@@ -796,9 +796,9 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "erris"
-version = "4.0.0"
+version = "4.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7647dd2f56c212bf92a8fff445e12f66806427704c7d34b73200ae32db24488"
+checksum = "d1e29acf97de1053069043cd46b80fcf708e21c4d8cac4557289347bdad119a1"
 dependencies = [
  "axum-core",
  "erris-meta",
@@ -1618,9 +1618,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.18"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pkg-config"
@@ -2667,7 +2667,7 @@ dependencies = [
 
 [[package]]
 name = "treat"
-version = "0.28.0"
+version = "0.28.1"
 dependencies = [
  "actix-web",
  "axum",
@@ -2694,7 +2694,7 @@ dependencies = [
 
 [[package]]
 name = "treat-actix"
-version = "0.28.0"
+version = "0.28.1"
 dependencies = [
  "actix-web",
  "opentelemetry",
@@ -2708,7 +2708,7 @@ dependencies = [
 
 [[package]]
 name = "treat-axum-logging"
-version = "0.28.0"
+version = "0.28.1"
 dependencies = [
  "axum",
  "erris",
@@ -2729,7 +2729,7 @@ dependencies = [
 
 [[package]]
 name = "treat-core"
-version = "0.28.0"
+version = "0.28.1"
 dependencies = [
  "actix-web",
  "axum",
@@ -2740,13 +2740,14 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_path_to_error",
+ "tracing",
  "utoipa",
  "validator",
 ]
 
 [[package]]
 name = "treat-derive"
-version = "0.28.0"
+version = "0.28.1"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -2756,7 +2757,7 @@ dependencies = [
 
 [[package]]
 name = "treat-hygiene"
-version = "0.28.0"
+version = "0.28.1"
 dependencies = [
  "actix-web",
  "thiserror",
@@ -2768,7 +2769,7 @@ dependencies = [
 
 [[package]]
 name = "treat-hygiene-renamed"
-version = "0.28.0"
+version = "0.28.1"
 dependencies = [
  "actix-web",
  "opentelemetry",
@@ -2781,7 +2782,7 @@ dependencies = [
 
 [[package]]
 name = "treat-rpc"
-version = "0.28.0"
+version = "0.28.1"
 dependencies = [
  "axum",
  "bytes",
@@ -2799,7 +2800,7 @@ dependencies = [
 
 [[package]]
 name = "treat-tower"
-version = "0.28.0"
+version = "0.28.1"
 dependencies = [
  "axum",
  "http 1.5.0",
