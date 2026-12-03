@@ -175,9 +175,10 @@ impl<C: ApiErrorCode> ApiError<C> {
     }
 
     /// The span this error was raised in: the one current when it was built
-    /// from a code, or its cause's when it wraps a report
-    /// ([`wrap_error`](crate::wrap_error)). A logger that writes the failure
-    /// after that span closed enters it, so the line carries its fields.
+    /// from a code, or its first cause's when it names a code over a report
+    /// ([`wrap_error`], [`with_source`](Self::with_source) and every
+    /// `wrap_api_*` built on it). A logger that writes the failure after that
+    /// span closed enters it, so the line carries its fields.
     #[cfg(feature = "span")]
     pub fn span(&self) -> &tracing::Span {
         &self.span
@@ -405,6 +406,12 @@ impl<C: ApiErrorCode> ApiError<C> {
                 ));
             }
             None => {
+                // The first cause is the failure this error names a code for: it was raised where its
+                // report was, so every `wrap_api_*` path logs in that span.
+                #[cfg(feature = "span")]
+                {
+                    self.boxed.span = cause_span(&source);
+                }
                 self.boxed.source = Some(Arc::new(source));
             }
         }
@@ -590,11 +597,21 @@ pub fn error_and_message<C: ApiErrorCode>(code: C, message: impl Into<Cow<'stati
     }
 }
 
+/// The span an error that names a code over `cause` was raised in: the cause's, where the failure happened, or the
+/// current one when the cause was raised outside any span (a library, a task with none), as erris does for a link.
+#[cfg(feature = "span")]
+fn cause_span(cause: &erris::Report) -> tracing::Span {
+    let raised_in = cause.span();
+    if raised_in.is_none() {
+        return tracing::Span::current();
+    }
+    raised_in.clone()
+}
+
 #[track_caller]
 pub fn wrap_error<C: ApiErrorCode>(err: erris::Report, code: C, message: impl Into<Cow<'static, str>>) -> ApiError<C> {
-    // The cause failed where its report was raised; the code named here is said about that failure.
     #[cfg(feature = "span")]
-    let span = err.span().clone();
+    let span = cause_span(&err);
     ApiError {
         boxed: Box::new(ApiErrorInner {
             code,

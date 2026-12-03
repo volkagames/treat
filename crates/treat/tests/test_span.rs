@@ -5,7 +5,7 @@
 
 use std::io::Write;
 use std::sync::{Arc, Mutex};
-use treat::{ApiErrorHandler, error, wrap_error};
+use treat::{ApiErrorHandler, WrapApiError, error, error_and_message, wrap_error};
 
 /// A writer the formatting layer writes into, read back by the test.
 #[derive(Clone, Default)]
@@ -74,5 +74,42 @@ fn a_wrapped_or_mapped_error_keeps_its_causes_span() {
         let mapping = tracing::info_span!("mapping");
         let mapped = mapping.in_scope(|| named.map_code(|code| code));
         assert_eq!(mapped.span().id(), raising.id());
+    });
+}
+
+/// The extensions a handler names a code with (`wrap_api_*`, built on
+/// `with_source`) keep the span the cause was raised in. Mutation: `with_source`
+/// leaving the span its error was built with.
+#[test]
+fn a_code_named_by_the_extensions_keeps_its_causes_span() {
+    let out = Captured::default();
+    tracing::subscriber::with_default(subscriber(&out), || {
+        let raising = tracing::info_span!("raising");
+        let failed: Result<(), erris::Report> = raising.in_scope(|| Err(erris::report!("the disk is full")));
+
+        let naming = tracing::info_span!("naming");
+        let named = naming
+            .in_scope(|| failed.wrap_api_error("no_disk_space"))
+            .expect_err("it failed");
+        assert_eq!(named.span().id(), raising.id());
+    });
+}
+
+/// A cause raised outside any span leaves the error the span its code was named
+/// in, and an error built with words takes the current span as one built from a
+/// code does. Mutations: the cause's empty span taken as is; `error_and_message`
+/// built without the current span.
+#[test]
+fn an_error_without_a_causes_span_takes_the_current_one() {
+    let out = Captured::default();
+    tracing::subscriber::with_default(subscriber(&out), || {
+        let cause = erris::report!("no span here");
+
+        let naming = tracing::info_span!("naming");
+        let named = naming.in_scope(|| wrap_error(cause, "internal_error", "it broke"));
+        assert_eq!(named.span().id(), naming.id());
+
+        let worded = naming.in_scope(|| error_and_message("not_found", "nothing at that path"));
+        assert_eq!(worded.span().id(), naming.id());
     });
 }

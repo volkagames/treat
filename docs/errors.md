@@ -414,8 +414,10 @@ needs `features = ["spantrace"]`.
 A span trace is text. The `span` feature keeps the span itself instead: every
 `ApiError` and `erris::Report` holds the span it was raised in, and keeps it
 open while the error lives. `error()` and `error_and_message()` take the
-current span; `wrap_error()` takes its cause's, the span where the failure
-happened; `map_code()` keeps it. The logger at the edge, which often runs after
+current span. An error that names a code over a report (`wrap_error()`,
+`with_source()`, every `wrap_api_*`) takes its first cause's, the span where
+the failure happened, or the current one when the cause was raised outside any
+span. `map_code()` keeps it. The logger at the edge, which often runs after
 that span closed, enters it, and its line carries the span's fields as fields:
 
 ```rust,ignore
@@ -425,8 +427,10 @@ fn log(failure: &dyn treat::ApiErrorHandler) {
 }
 ```
 
-It needs no `ErrorLayer`, and costs a span handle per error. `spantrace` turns
-it on.
+It needs no `ErrorLayer`. The cost is a span handle per error, and a span that
+stays open, with its parents, while an error holds it: a request's root span
+closes, and is timed, only when the last error raised under it is dropped.
+`spantrace` turns it on.
 
 ## HTTP status
 
