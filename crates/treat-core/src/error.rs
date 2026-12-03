@@ -128,6 +128,11 @@ pub struct ApiErrorInner<C: ApiErrorCode> {
     pub(crate) hops: Vec<&'static Location>,
     #[cfg(feature = "spantrace")]
     pub(crate) spantrace: erris::SpanTrace,
+    /// The span the error was raised in: the current one when it is built
+    /// from a code, its cause's when it wraps a report. Held open while the
+    /// error lives, so the logger that writes it later can enter it.
+    #[cfg(feature = "span")]
+    pub(crate) span: tracing::Span,
 }
 
 impl<C: ApiErrorCode> ApiError<C> {
@@ -167,6 +172,15 @@ impl<C: ApiErrorCode> ApiError<C> {
     /// [`location`](ApiErrorHandler::location), not the first hop.
     pub fn hops(&self) -> &[&'static Location] {
         &self.hops
+    }
+
+    /// The span this error was raised in: the one current when it was built
+    /// from a code, or its cause's when it wraps a report
+    /// ([`wrap_error`](crate::wrap_error)). A logger that writes the failure
+    /// after that span closed enters it, so the line carries its fields.
+    #[cfg(feature = "span")]
+    pub fn span(&self) -> &tracing::Span {
+        &self.span
     }
 
     pub fn meta(&self) -> Option<&serde_json::Map<String, serde_json::Value>> {
@@ -452,6 +466,8 @@ impl<C: ApiErrorCode> ApiError<C> {
                 hops: inner.hops,
                 #[cfg(feature = "spantrace")]
                 spantrace: inner.spantrace,
+                #[cfg(feature = "span")]
+                span: inner.span,
             }),
         }
     }
@@ -545,6 +561,8 @@ pub fn error<C: ApiErrorCode>(code: C) -> ApiError<C> {
             hops: Vec::new(),
             #[cfg(feature = "spantrace")]
             spantrace: erris::SpanTrace::capture(),
+            #[cfg(feature = "span")]
+            span: tracing::Span::current(),
         }),
     }
 }
@@ -566,12 +584,17 @@ pub fn error_and_message<C: ApiErrorCode>(code: C, message: impl Into<Cow<'stati
             hops: Vec::new(),
             #[cfg(feature = "spantrace")]
             spantrace: erris::SpanTrace::capture(),
+            #[cfg(feature = "span")]
+            span: tracing::Span::current(),
         }),
     }
 }
 
 #[track_caller]
 pub fn wrap_error<C: ApiErrorCode>(err: erris::Report, code: C, message: impl Into<Cow<'static, str>>) -> ApiError<C> {
+    // The cause failed where its report was raised; the code named here is said about that failure.
+    #[cfg(feature = "span")]
+    let span = err.span().clone();
     ApiError {
         boxed: Box::new(ApiErrorInner {
             code,
@@ -587,6 +610,8 @@ pub fn wrap_error<C: ApiErrorCode>(err: erris::Report, code: C, message: impl In
             hops: Vec::new(),
             #[cfg(feature = "spantrace")]
             spantrace: erris::SpanTrace::capture(),
+            #[cfg(feature = "span")]
+            span,
         }),
     }
 }
@@ -632,6 +657,14 @@ pub trait ApiErrorHandler: Debug + Send + Sync {
     /// them.
     fn hops(&self) -> &[&'static Location] {
         &[]
+    }
+
+    /// The span the error was raised in, as [`ApiError::span`] reports it, for
+    /// a logger that holds the error with its code type erased. `None` for an
+    /// implementation that keeps no span.
+    #[cfg(feature = "span")]
+    fn span(&self) -> Option<&tracing::Span> {
+        None
     }
 
     /// The [`hops`](Self::hops) for a log field, outermost first like the
@@ -694,6 +727,11 @@ impl<C: ApiErrorCode> ApiErrorHandler for ApiError<C> {
 
     fn location(&self) -> &'static Location {
         self.location
+    }
+
+    #[cfg(feature = "span")]
+    fn span(&self) -> Option<&tracing::Span> {
+        Some(ApiError::<C>::span(self))
     }
 
     fn hops(&self) -> &[&'static Location] {

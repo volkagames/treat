@@ -12,6 +12,7 @@
 | `status`                  | `Option<u16>`                      | transport HTTP status; not serialized                    |
 | `location`                | `&'static Location`                | where it was raised (`#[track_caller]`)                  |
 | `hops`                    | `Vec<&'static Location>`           | where `track()` saw it on the way up                     |
+| `span`                    | `tracing::Span`, optional          | the span it was raised in, held open (`span` feature)    |
 | `spantrace` / `backtrace` | optional                           | captured under the matching feature                      |
 
 ## Creating errors
@@ -407,6 +408,25 @@ SpanTrace:
 Before 0.23 `treat` pulled `erris` with its default features, so reports
 captured a trace whatever `spantrace` said. A service that relied on that now
 needs `features = ["spantrace"]`.
+
+### Logging inside the span the error was raised in
+
+A span trace is text. The `span` feature keeps the span itself instead: every
+`ApiError` and `erris::Report` holds the span it was raised in, and keeps it
+open while the error lives. `error()` and `error_and_message()` take the
+current span; `wrap_error()` takes its cause's, the span where the failure
+happened; `map_code()` keeps it. The logger at the edge, which often runs after
+that span closed, enters it, and its line carries the span's fields as fields:
+
+```rust,ignore
+fn log(failure: &dyn treat::ApiErrorHandler) {
+    let span = failure.span().cloned().unwrap_or_else(tracing::Span::none);
+    span.in_scope(|| tracing::warn!(code = %failure.code(), "request failed"));
+}
+```
+
+It needs no `ErrorLayer`, and costs a span handle per error. `spantrace` turns
+it on.
 
 ## HTTP status
 

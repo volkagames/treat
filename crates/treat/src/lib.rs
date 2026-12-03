@@ -81,7 +81,8 @@
 //! | `validator-extract` | `ApiValidated<T>` (with `axum` / `actix`); implies `validator` + `serde-path` |
 //! | `openapi` | `utoipa::ToSchema` on the envelope + response data |
 //! | `meta-slots` | ready-made typed `meta` payloads (`Pagination`, `RateLimit`) |
-//! | `spantrace` / `backtrace` | capture a span-/back-trace on every error; span traces also need `ErrorLayer` |
+//! | `span` | every error holds the span it was raised in (`ApiError::span`), for a logger to enter; no layer needed |
+//! | `spantrace` / `backtrace` | capture a span-/back-trace on every error; span traces also need `ErrorLayer`; `spantrace` implies `span` |
 //! | `verbose-error` | always serialize the full cause chain |
 //! | `error-status-500` | an error with no explicit status answers `500` instead of `200` |
 //! | `rpc` | `rpc::Runtime` for generated RPC code; the framework-free [`rpc`] items need no feature |
