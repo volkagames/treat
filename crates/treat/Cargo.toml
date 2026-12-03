@@ -76,7 +76,6 @@ tracing = { version = "0.1", features = [
     "log",
     "async-await",
     "max_level_debug",
-    "release_max_level_info",
     "valuable",
 ] }
 tracing-subscriber = { version = "0.3.23", features = [
