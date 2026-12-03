@@ -8,12 +8,12 @@
 
 use super::Refusal;
 use crate::{Runtime, RuntimeCodes};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use serde::de::DeserializeOwned;
 /// The field table is `treat-core`'s, shared with the client so both ends
 /// spell a field the same way; re-exported here, where a server names it.
 pub use treat_core::rpc::{QueryField, QueryKind};
-use treat_core::{ApiResponse, ErrorMessage, ErrorSource, NoData, failure};
+use treat_core::{ErrorMessage, ErrorSource};
 
 impl<R: RuntimeCodes> Runtime<R> {
     /// Rebuild an operation's input from the query string.
@@ -174,7 +174,10 @@ impl<R: RuntimeCodes> Runtime<R> {
     /// operations carry their input — with the offending parameter named in
     /// `source` the way a pointer names a field. Answers `200`, as every
     /// envelope does; an `@http` handler gives it its status with
-    /// [`http_status`](super::http_status).
+    /// [`http_status`](super::http_status). Like every refusal, the response
+    /// carries its failure as an `ApiError` in its extensions, for a logging
+    /// layer; the body is the envelope alone.
+    #[track_caller]
     pub fn invalid_query(message: &str, parameter: Option<&str>) -> Response {
         let mut error = ErrorMessage {
             code: R::INVALID_BODY.as_str().to_string(),
@@ -184,8 +187,7 @@ impl<R: RuntimeCodes> Runtime<R> {
         if let Some(parameter) = parameter {
             error.source = Some(ErrorSource::default().with_parameter(parameter));
         }
-        let response: ApiResponse<NoData> = failure(vec![error]);
-        response.into_response()
+        Self::envelope_refusal(R::INVALID_BODY, vec![error])
     }
 }
 

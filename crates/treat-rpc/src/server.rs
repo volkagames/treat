@@ -37,6 +37,10 @@
 //! Every refusal is the `treat` envelope with a registry code: a request the
 //! runtime cannot read is [`RuntimeCodes::INVALID_BODY`](crate::RuntimeCodes::INVALID_BODY),
 //! a failure of its own [`RuntimeCodes::INTERNAL_ERROR`](crate::RuntimeCodes::INTERNAL_ERROR).
+//! Every refusal also carries its failure as an `ApiError` in the response
+//! extensions, where a handler's failure leaves one, so a logging layer that
+//! reads them logs the runtime's refusals too; an envelope with several
+//! `errors[]` entries carries the first.
 //! An RPC body is read only under a JSON `Content-Type`, and a raw one only
 //! under a type its operation declares, or under none where that list already
 //! admits a form post (`415` otherwise, see `Runtime::no_input` and

@@ -36,6 +36,9 @@ handler produces a valid envelope automatically.
 - `ApiResponse<T, M>` and `ApiError<C>` both implement `IntoResponse`.
 - `response_get_api_error(&response)` pulls the type-erased error back out of the
   response extensions (handy in middleware / error logging layers).
+- `response_put_api_error(&mut response, error)` puts one there, for a response
+  built another way (an `ApiResponse` with `errors[]`), so such a layer sees it
+  too. Only the extensions change: body and status stay as built.
 
 ```rust,ignore
 use axum::{routing::get, extract::Path, Router};
@@ -349,6 +352,11 @@ logs a typed code enum without knowing it.
   `error!("response error")`.
 - `LoggingLayer::with_error_logger(f)` — `f: Fn(&dyn ApiErrorHandler) + Clone`
   in place of `error_log`.
+- `.log_bare_server_errors()` — off by default: also log at `error!` a `5xx`
+  response that carries no `treat` error (a caught panic, a framework's own
+  `500`, a handler answering a bare status). The line has no fields of its
+  own; the span holds the method, URI and status. A response that carries an
+  error goes to the error logger alone, whatever its status.
 - `error_log` — the default: `error!` with the cause chain when the error has a
   source (something failed underneath), `debug!` for a plain business error.
   `info_log` / `debug_log` log every error at one level.
@@ -379,6 +387,27 @@ let app = Router::new()
 The trade-off: with both layers every request has **two nested spans**
 (`HTTP request`, then `request`) and the response gets `x-request-id`; with
 `LoggingLayer` alone there is one span and no request id anywhere.
+
+What reaches the error logger, and what does not:
+
+| Answer | Logged by |
+| ------ | --------- |
+| a handler's `ApiError`, at any status | the error logger, once |
+| a refusal the RPC runtime writes itself (an input breaking its rules, a query, form or path that does not read) | the error logger, once, as its first `errors[]` entry ([rpc](rpc.md#server-rpc-server)); `error_log` writes it at `debug!` |
+| the RPC runtime's own `INTERNAL_ERROR` | the error logger, once; it carries a cause, so `error_log` writes it at `error!` |
+| `ApiValidated`'s validation rejection | nothing is logged |
+| an `ApiResponse` the application builds with `errors[]` | nothing: put an error with `response_put_api_error`, or return the `ApiError` |
+| a `5xx` with no `treat` error | `error!` with `log_bare_server_errors()`, else nothing |
+| an `Err` from the inner service | `error!("response error")` |
+
+Why the runtime's refusals carry an error: a layer that sees only the
+extensions would otherwise miss every request the runtime refused before a
+service ran, and an application would read its own response bodies back to log
+them. An error in the extensions is the one place a logger looks.
+
+`log_bare_server_errors()` judges every response the layer wraps. A route that
+answers `5xx` by design (a readiness probe's `503` while draining) belongs
+outside it: layer only the router whose `5xx` is always a defect.
 
 ## Privacy and trust
 

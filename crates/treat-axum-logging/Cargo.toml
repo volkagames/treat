@@ -26,10 +26,16 @@ treat-tower = { workspace = true }
 [dev-dependencies]
 axum = "0.8"
 erris = { workspace = true }
+# The refusals the RPC runtime writes itself, driven through the layer to
+# show it logs them like a handler's failure.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt"] }
 tower = { version = "0.5", features = ["util"] }
 tracing-subscriber = "0.3"
+treat-rpc = { workspace = true, features = ["server"] }
 uuid = { version = "1", features = ["v4"] }
+validator = { version = "0.21", features = ["derive"] }
 
 [lints]
 workspace = true

@@ -18,6 +18,7 @@ use treat_core::{
     deserialize_body,
     error,
     failure,
+    response_put_api_error,
     validation_error_messages,
 };
 use validator::{Validate, ValidationErrors};
@@ -49,24 +50,78 @@ impl<R: RuntimeCodes> Runtime<R> {
     /// the wire stays a registry value instead of leaking `validator`'s own rule
     /// names; the rule that was broken survives in `message`, and the RFC 6901
     /// pointer says which field it was.
+    ///
+    /// One entry per broken rule, all with the same code. The response also
+    /// carries the first one as an `ApiError` in its extensions, for a logging
+    /// layer; the body is the envelope alone.
+    #[track_caller]
     pub fn invalid_input(violations: &ValidationErrors) -> Response {
         let mut messages = validation_error_messages(violations);
         for message in &mut messages {
             message.code = R::INVALID_BODY.as_str().to_string();
         }
-        let response: ApiResponse<NoData> = failure(messages);
-        response.into_response()
+        Self::envelope_refusal(R::INVALID_BODY, messages)
     }
 
     /// The envelope for a failure that is this server's own fault, with
     /// [`RuntimeCodes::INTERNAL_ERROR`].
+    ///
+    /// The `ApiError` it carries for a logging layer has a source, which the
+    /// body does not: a fault of the server is logged as one (`error!` under
+    /// `treat-axum-logging`'s default logger), not like a refused input.
+    #[track_caller]
     pub fn internal_failure(message: &str) -> Response {
-        let response: ApiResponse<NoData> = failure(vec![ErrorMessage {
+        let entry = ErrorMessage {
             code: R::INTERNAL_ERROR.as_str().to_string(),
             message: Some(message.to_string()),
             ..Default::default()
-        }]);
-        response.into_response()
+        };
+        let cause = treat_core::erris::Report::from_message("the RPC runtime could not build its answer");
+        Self::envelope_refusal_caused(R::INTERNAL_ERROR, vec![entry], Some(cause))
+    }
+
+    /// The envelope of a refusal the runtime writes itself, `entries` its
+    /// `errors[]` as they are, at the envelope's `200`.
+    ///
+    /// The body is the envelope alone, but the response also carries an
+    /// `ApiError` with `code` in its extensions, where a handler's failure
+    /// leaves one (`treat_core::response_get_api_error`): a logging layer
+    /// reading them logs the runtime's own refusals with the logger it logs
+    /// every other failure with, and no application reads its answers' bodies
+    /// back to learn what the runtime refused.
+    ///
+    /// One `ApiError` per response, however many entries: they are one
+    /// failure (one request refused, for every rule its input broke), so a
+    /// layer writes one line for it. It is the first entry's message,
+    /// locator, `type`, `instance` and `meta`, under `code`; the other
+    /// entries are in the body only. Its status is the `200` the envelope is
+    /// built with, even under `error-status-500`; a status the response is
+    /// given afterwards ([`http_status`]) is the response's, not the error's.
+    #[track_caller]
+    pub(crate) fn envelope_refusal(code: R, entries: Vec<ErrorMessage>) -> Response {
+        Self::envelope_refusal_caused(code, entries, None)
+    }
+
+    /// [`envelope_refusal`](Self::envelope_refusal), the carried error with
+    /// `cause` as its source. The cause never reaches the body: a logger reads
+    /// it to tell a fault of the server from a refused request.
+    #[track_caller]
+    fn envelope_refusal_caused(
+        code: R,
+        entries: Vec<ErrorMessage>,
+        cause: Option<treat_core::erris::Report>,
+    ) -> Response {
+        // Never empty where the runtime calls this; an empty list would still
+        // be refused under `code`, with no words of its own.
+        let first = entries.first().cloned().unwrap_or_default();
+        let mut carried = carried_error(code, first);
+        if let Some(cause) = cause {
+            carried = carried.with_source(cause);
+        }
+        let envelope: ApiResponse<NoData> = failure(entries);
+        let mut response = envelope.into_response();
+        response_put_api_error(&mut response, carried);
+        response
     }
 
     /// Check an input against its `validator` rules, refusing it with
@@ -326,6 +381,38 @@ impl<R: RuntimeCodes> Runtime<R> {
             bare => Self::respond_bare(bare),
         }
     }
+}
+
+/// The `ApiError` an envelope the runtime writes itself carries for `entry`:
+/// `code` by its wire name, with the entry's words, locator, `type`,
+/// `instance` and `meta`, at the envelope's `200`.
+#[track_caller]
+fn carried_error<R: RuntimeCodes>(code: R, entry: ErrorMessage) -> ApiError<WireCode<R>> {
+    let ErrorMessage {
+        message,
+        type_uri,
+        instance,
+        source,
+        meta,
+        ..
+    } = entry;
+    let mut carried = error(WireCode(code)).with_status(StatusCode::OK.as_u16());
+    if let Some(message) = message {
+        carried = carried.with_message(message);
+    }
+    if let Some(type_uri) = type_uri {
+        carried = carried.with_type(type_uri);
+    }
+    if let Some(instance) = instance {
+        carried = carried.with_instance(instance);
+    }
+    if let Some(source) = source {
+        carried = carried.with_error_source(source);
+    }
+    if let Some(meta) = meta {
+        carried = carried.with_meta(serde_json::Value::Object(meta));
+    }
+    carried
 }
 
 /// The request types a page on another origin can send with a body and
