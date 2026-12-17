@@ -9,7 +9,7 @@ Problem → solution recipes for everyday application code.
 ```rust
 use treat::prelude::*;
 # fn demo(is_owner: bool) -> Result<(), ApiError> {
-is_owner.ok_or_api_error("forbidden")?;
+is_owner.ok_or_api_code("forbidden")?;
 # Ok(()) }
 ```
 
@@ -21,8 +21,8 @@ original error as the source:
 ```rust
 use treat::prelude::*;
 # fn load(raw: Option<&str>) -> Result<u16, ApiError> {
-let raw = raw.ok_or_api_error("missing_port")?;              // Option
-let port = raw.parse::<u16>().wrap_api_error("bad_port")?;   // Result<_, ParseIntError>
+let raw = raw.ok_or_api_code("missing_port")?;              // Option
+let port = raw.parse::<u16>().wrap_api_code("bad_port")?;   // Result<_, ParseIntError>
 # Ok(port) }
 ```
 

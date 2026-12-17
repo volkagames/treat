@@ -63,7 +63,7 @@ operator does the conversion:
 use treat::prelude::*;
 
 fn get_user(id: u64) -> Result<ApiResponse<String>, ApiError> {
-    let name = lookup(id).ok_or_api_error("user_not_found")?;
+    let name = lookup(id).ok_or_api_code("user_not_found")?;
     Ok(success(name))
 }
 

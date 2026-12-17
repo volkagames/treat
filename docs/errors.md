@@ -28,7 +28,7 @@ let err = treat::error("payment_failed")
 ```
 
 `location` is captured once, when the error is created. The constructors below,
-the `?`-extensions (`ok_or_api_error`, `wrap_api_error`, `with_error_code`, ...)
+the `?`-extensions (`ok_or_api_code`, `wrap_api_code`, `with_api_code`, ...)
 and the derives' `From` impls are `#[track_caller]`, so it points at _your_ call
 site, not inside the library. The builders do not move it — the raise site stays
 the raise site; `track()` records later stops as hops.
@@ -102,7 +102,7 @@ that matches what you have:
 ```rust
 use treat::prelude::*;
 # fn demo(cache: std::collections::HashMap<u64, String>, id: u64) -> Result<String, ApiError> {
-let value = cache.get(&id).cloned().ok_or_api_error("cache_miss")?;
+let value = cache.get(&id).cloned().ok_or_api_code("cache_miss")?;
 # Ok(value) }
 ```
 
@@ -111,7 +111,7 @@ let value = cache.get(&id).cloned().ok_or_api_error("cache_miss")?;
 ```rust
 use treat::prelude::*;
 # fn demo(is_admin: bool) -> Result<(), ApiError> {
-is_admin.ok_or_api_error("forbidden")?;
+is_admin.ok_or_api_code("forbidden")?;
 # Ok(()) }
 ```
 
@@ -123,11 +123,11 @@ verbose output.
 ```rust
 use treat::prelude::*;
 # fn demo(raw: &str) -> Result<u16, ApiError> {
-let port = raw.parse::<u16>().wrap_api_error("bad_port")?;
+let port = raw.parse::<u16>().wrap_api_code("bad_port")?;
 // or attach a message:
-let port = raw.parse::<u16>().wrap_api_error_and_message("bad_port", "must be a number")?;
+let port = raw.parse::<u16>().wrap_api_code_and_message("bad_port", "must be a number")?;
 // or compute code/message lazily:
-let port = raw.parse::<u16>().wrap_api_error_with(|| ("bad_port", format!("got {raw:?}")))?;
+let port = raw.parse::<u16>().wrap_api_code_with(|| ("bad_port", format!("got {raw:?}")))?;
 # Ok(port) }
 ```
 
@@ -137,7 +137,7 @@ let port = raw.parse::<u16>().wrap_api_error_with(|| ("bad_port", format!("got {
 use treat::prelude::*;
 use treat::erris;
 
-let err = erris::report!("disk full").with_error_code("storage_error");
+let err = erris::report!("disk full").with_api_code("storage_error");
 ```
 
 ### Picking up the code's declared message and status
@@ -150,11 +150,11 @@ impl the derive generates), so the declared message and status come along:
 
 | Builds from the code alone      | Applies `#[message]` / `#[status]`            |
 | ------------------------------- | --------------------------------------------- |
-| `option.ok_or_api_error(code)`  | `option.ok_or_api_code(code)`                 |
-| `result.wrap_api_error(code)`   | `result.wrap_api_code(code)`                  |
+| `option.ok_or_api_code(code)`  | `option.ok_or_api_error(code)`                 |
+| `result.wrap_api_code(code)`   | `result.wrap_api_error(code)`                  |
 | —                               | `result.wrap_api_error_default()` (`C::default()`) |
-| `report.with_error_code(code)`  | `report.with_api_code(code)`                  |
-| —                               | `report.with_api_default_code()` (`C::default()`) |
+| `report.with_api_code(code)`  | `report.with_error_code(code)`                  |
+| —                               | `report.with_error_default_code()` (`C::default()`) |
 
 ```rust
 use treat::prelude::*;
@@ -173,7 +173,7 @@ enum Code {
 }
 
 let missing: Option<u32> = None;
-let err = missing.ok_or_api_code(Code::NotFound).expect_err("absent");
+let err = missing.ok_or_api_error(Code::NotFound).expect_err("absent");
 assert_eq!(err.message().map(|m| m.as_ref()), Some("no such user"));
 assert_eq!(err.status(), 404);
 
@@ -183,9 +183,34 @@ assert_eq!(err.status(), 500);
 assert!(err.source().is_some(), "the io error is kept as the source");
 ```
 
+### Transition: what was renamed
+
+The bare and declared routes swapped suffixes so the names read like the
+behaviour: `_code` builds from the code alone, `_error` applies `#[message]` /
+`#[status]`.
+
+The paired names `ok_or_api_error` / `ok_or_api_code`, `wrap_api_error` /
+`wrap_api_code` and `with_error_code` / `with_api_code` changed meaning. Code
+that keeps calling an old name still compiles — for a code type with a `From`
+impl — but its behaviour flips: the old bare `wrap_api_error(code)` now goes
+through `From` and picks the declared message up, the old declared
+`wrap_api_code(code)` now builds bare and drops it. Migrate the call sites by
+the table above. With a `&str` code the old declared name is a compile error
+(there is no `From<&str>`), so those sites surface on their own.
+
+The compound names kept their behaviour and remain as `#[deprecated]` wrappers:
+
+| Deprecated                     | Use instead                      |
+| ------------------------------ | -------------------------------- |
+| `ok_or_api_error_with_message` | `ok_or_api_code_with_message`    |
+| `wrap_api_error_and_message`   | `wrap_api_code_and_message`      |
+| `wrap_api_error_with`          | `wrap_api_code_with`             |
+| `with_api_default_code`        | `with_error_default_code`        |
+| `with_error_code_and_message`  | `with_api_code_and_message`      |
+
 ## The source chain
 
-`with_source` / `with_error` accumulate causes. `wrap_api_error` stores the
+`with_source` / `with_error` accumulate causes. `wrap_api_code` stores the
 foreign error as the source. You can build arbitrarily deep chains mixing
 `ApiError`s and plain reports:
 
@@ -297,7 +322,7 @@ fn handler() -> Result<ApiResponse<u16>, ApiError<Code>> {
 assert_eq!(handler().expect("parsed").data, Some(80));
 ```
 
-It builds the error from the code alone, like `wrap_api_error`; use
+It builds the error from the code alone, like `wrap_api_code`; use
 `wrap_api_error_default()` and `success` when the code's `#[message]` /
 `#[status]` should apply.
 
@@ -320,7 +345,7 @@ What a `?` does depends on what it passes on and where (erris 4 rules;
 | an `ApiResult` | a std `Result<T, ApiError<C>>` | the hop is recorded on the `ApiError` |
 | an `ApiResult` | a std `Result<T, Report>` | the hop is recorded on the `ApiError`, then it becomes a `Report` located at the same `?` |
 | `.as_ref()` of an `ApiResult` | `erris::Result<&T, &ApiError<C>>` | the same borrowed error passes on; a borrow records no hop |
-| an `erris::Result<T>` (a `Report`) | an `ApiResult` | does not compile: name the code at that step with `wrap_api_error` / `wrap_api_code`, which keep the report as the source |
+| an `erris::Result<T>` (a `Report`) | an `ApiResult` | does not compile: name the code at that step with `wrap_api_code` / `wrap_api_error`, which keep the report as the source |
 
 The std `Result` rows are for functions whose signature a foreign trait
 dictates (`FromStr`, a serde impl).
@@ -350,7 +375,7 @@ fails silently: nothing errors, the trace is just not there.
 
 ```toml
 [dependencies]
-treat = { version = "0.28", features = ["axum", "spantrace"] }
+treat = { version = "0.29", features = ["axum", "spantrace"] }
 tracing-error = "0.2"
 tracing-subscriber = "0.3"
 ```

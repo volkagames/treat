@@ -145,7 +145,7 @@ fn response_is_top_only_by_default() {
 
 // A cause that is NOT an `ApiError` carries no `code`, so it cannot become its
 // own `errors[]` entry — it has to reach the client merged into the top-level
-// message. This is the common shape (`wrap_api_error`, `?` on a foreign error);
+// message. This is the common shape (`wrap_api_code`, `?` on a foreign error);
 // before the fix it was dropped outright and verbose mode was a silent no-op.
 #[test]
 fn verbose_response_keeps_a_plain_report_cause() {
@@ -161,10 +161,7 @@ fn verbose_response_keeps_a_plain_report_cause() {
 fn verbose_response_keeps_a_wrapped_foreign_error() {
     use treat::prelude::*;
 
-    let e = "abc"
-        .parse::<u16>()
-        .wrap_api_error("bad_port")
-        .expect_err("parse fails");
+    let e = "abc".parse::<u16>().wrap_api_code("bad_port").expect_err("parse fails");
     let resp = e.with_verbose().into_api_response::<()>();
     let message = resp.errors[0].message.as_deref().unwrap_or_default();
     assert!(message.contains("invalid digit"), "cause dropped: {message}");

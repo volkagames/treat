@@ -151,7 +151,7 @@ delivery semantics.
 use treat::prelude::*;
 
 fn find_user(id: u64) -> Result<ApiResponse<User>, ApiError> {
-    let user = db_lookup(id).ok_or_api_error("user_not_found")?;
+    let user = db_lookup(id).ok_or_api_code("user_not_found")?;
     Ok(success(user))
 }
 ```
@@ -193,7 +193,7 @@ pub enum ApiErrorCode {
 }
 
 pub async fn info() -> Result<treat::ApiResponse<InfoResponse>, ApiError> {
-    let info = load_info().await.wrap_api_error(ApiErrorCode::database_error)?;
+    let info = load_info().await.wrap_api_code(ApiErrorCode::database_error)?;
     Ok(treat::success(info))
 }
 ```
@@ -292,14 +292,14 @@ use erris::prelude::*;
 type ApiResult<T> = erris::Result<T, ApiError<Code>>;
 
 async fn get_user(Path(id): Path<u64>) -> ApiResult<ApiResponse<User>> {
-    let user = load_user(id).await.wrap_api_error(Code::NotFound)?;
+    let user = load_user(id).await.wrap_api_code(Code::NotFound)?;
     Ok(success(user))
 }
 ```
 
 A `?` on an `ApiResult` inside a function returning `erris::Result<T>` makes a
 `Report` that keeps the `ApiError` as its cause. The other way, a report becomes
-an `ApiError` only where the code is named (`wrap_api_error`, `wrap_api_code`):
+an `ApiError` only where the code is named (`wrap_api_code`, `wrap_api_error`):
 a bare `?` does not compile. The full set of rules is in
 [docs/errors.md](docs/errors.md#the-tracked-feature-nightly).
 
@@ -312,7 +312,7 @@ layer of a deep call stack stays cheap. A `?` on the line the error was raised o
 records nothing. Nothing of this runs on the `Ok` path. Hops are rendered only
 when the error is: in `Debug` and in the loggers' `error_hops` field.
 
-While an error is still an `erris::Report` (before `wrap_api_error` turns it
+While an error is still an `erris::Report` (before `wrap_api_code` turns it
 into an `ApiError`), each hop is erris's own: one small report per hop that
 reuses the span trace and backtrace already captured below it.
 

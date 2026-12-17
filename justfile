@@ -15,13 +15,15 @@ install:
     cargo install --locked cargo-deny cargo-edit cargo-machete cargo-nextest cargo-sort cargo-workspace-lints
 
 lint:
-    cargo deny --log-level error check advisories bans sources
     cargo fmt --all --check -- --unstable-features --error-on-unformatted
     cargo check
     cargo workspace-lints
     cargo clippy
     cargo sort -c -w
     cargo machete
+    # Last on purpose: a single advisory used to fail-fast and hide every
+    # other check's output. It still fails the recipe, but after the rest ran.
+    cargo deny --log-level error check advisories bans sources
 
 fix:
     cargo clippy --fix --allow-dirty --allow-staged --all-features --all-targets

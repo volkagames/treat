@@ -5,12 +5,12 @@ pub trait WrapApiError<T, C: ApiErrorCode> {
     ///
     /// Builds the error directly from the code, so a `#[message(...)]` declared on
     /// a `#[derive(ApiErrorCode)]` variant is **not** applied — the resulting entry
-    /// has no message. Use [`wrap_api_code`](Self::wrap_api_code) to pick the
+    /// has no message. Use [`wrap_api_error`](Self::wrap_api_error) to pick the
     /// declared message up, or
-    /// [`wrap_api_error_and_message`](Self::wrap_api_error_and_message) to supply
+    /// [`wrap_api_code_and_message`](Self::wrap_api_code_and_message) to supply
     /// one here.
     #[track_caller]
-    fn wrap_api_error(self, code: C) -> Result<T, ApiError<C>>;
+    fn wrap_api_code(self, code: C) -> Result<T, ApiError<C>>;
 
     /// Wrap the error with `code`, applying the code's declared message.
     ///
@@ -31,20 +31,20 @@ pub trait WrapApiError<T, C: ApiErrorCode> {
     /// #     fn from(c: Code) -> Self { error(c).with_message("the request could not be completed") }
     /// # }
     /// let failed: Result<(), std::io::Error> = Err(std::io::Error::other("disk"));
-    /// let err = failed.wrap_api_code(Code::Internal).expect_err("wrapped");
+    /// let err = failed.wrap_api_error(Code::Internal).expect_err("wrapped");
     ///
     /// assert_eq!(err.message().map(|m| m.as_ref()), Some("the request could not be completed"));
     /// assert!(err.source().is_some(), "the cause is kept for the logs");
     /// ```
     #[track_caller]
-    fn wrap_api_code(self, code: C) -> Result<T, ApiError<C>>
+    fn wrap_api_error(self, code: C) -> Result<T, ApiError<C>>
     where
         C: Into<ApiError<C>>;
 
     /// Wrap the error with `C`'s default code, applying that code's declared
     /// message and status.
     ///
-    /// The no-argument form of [`wrap_api_code`](Self::wrap_api_code), for the
+    /// The no-argument form of [`wrap_api_error`](Self::wrap_api_error), for the
     /// common case where a handler maps every unexpected failure onto the same
     /// code and restating it at each call site adds nothing. Goes through the
     /// same `From<C> for ApiError<C>`, so `#[message(...)]` **and**
@@ -75,17 +75,45 @@ pub trait WrapApiError<T, C: ApiErrorCode> {
         C: Default + Into<ApiError<C>>;
 
     #[track_caller]
-    fn wrap_api_error_and_message(
+    fn wrap_api_code_and_message(
         self,
         code: C,
         message: impl Into<std::borrow::Cow<'static, str>>,
     ) -> Result<T, ApiError<C>>;
 
     #[track_caller]
-    fn wrap_api_error_with<F, M>(self, f: F) -> Result<T, ApiError<C>>
+    fn wrap_api_code_with<F, M>(self, f: F) -> Result<T, ApiError<C>>
     where
         F: FnOnce() -> (C, M),
         M: Into<std::borrow::Cow<'static, str>>;
+
+    /// Renamed during the transition period; kept as a deprecated wrapper so
+    /// downstream code keeps compiling with the old name and the same behaviour.
+    #[deprecated(since = "0.29.0", note = "renamed to `wrap_api_code_and_message`")]
+    #[track_caller]
+    fn wrap_api_error_and_message(
+        self,
+        code: C,
+        message: impl Into<std::borrow::Cow<'static, str>>,
+    ) -> Result<T, ApiError<C>>
+    where
+        Self: Sized,
+    {
+        self.wrap_api_code_and_message(code, message)
+    }
+
+    /// Renamed during the transition period; kept as a deprecated wrapper so
+    /// downstream code keeps compiling with the old name and the same behaviour.
+    #[deprecated(since = "0.29.0", note = "renamed to `wrap_api_code_with`")]
+    #[track_caller]
+    fn wrap_api_error_with<F, M>(self, f: F) -> Result<T, ApiError<C>>
+    where
+        F: FnOnce() -> (C, M),
+        M: Into<std::borrow::Cow<'static, str>>,
+        Self: Sized,
+    {
+        self.wrap_api_code_with(f)
+    }
 }
 
 impl<T, E, C> WrapApiError<T, C> for Result<T, E>
@@ -94,7 +122,7 @@ where
     C: ApiErrorCode,
 {
     #[track_caller]
-    fn wrap_api_error(self, code: C) -> Result<T, ApiError<C>> {
+    fn wrap_api_code(self, code: C) -> Result<T, ApiError<C>> {
         // TODO FIXME https://github.com/rust-lang/rust/issues/87417
         // self.map_err(|err| error(code).with_source(err.into_report()))
         match self {
@@ -104,7 +132,7 @@ where
     }
 
     #[track_caller]
-    fn wrap_api_code(self, code: C) -> Result<T, ApiError<C>>
+    fn wrap_api_error(self, code: C) -> Result<T, ApiError<C>>
     where
         C: Into<ApiError<C>>,
     {
@@ -120,11 +148,11 @@ where
     where
         C: Default + Into<ApiError<C>>,
     {
-        self.wrap_api_code(C::default())
+        self.wrap_api_error(C::default())
     }
 
     #[track_caller]
-    fn wrap_api_error_and_message(
+    fn wrap_api_code_and_message(
         self,
         code: C,
         message: impl Into<std::borrow::Cow<'static, str>>,
@@ -137,7 +165,7 @@ where
     }
 
     #[track_caller]
-    fn wrap_api_error_with<F, M>(self, f: F) -> Result<T, ApiError<C>>
+    fn wrap_api_code_with<F, M>(self, f: F) -> Result<T, ApiError<C>>
     where
         F: FnOnce() -> (C, M),
         M: Into<std::borrow::Cow<'static, str>>,
@@ -165,16 +193,16 @@ where
     C: ApiErrorCode,
 {
     #[track_caller]
-    fn wrap_api_error(self, code: C) -> Result<T, ApiError<C>> {
-        self.into_std().wrap_api_error(code)
+    fn wrap_api_code(self, code: C) -> Result<T, ApiError<C>> {
+        self.into_std().wrap_api_code(code)
     }
 
     #[track_caller]
-    fn wrap_api_code(self, code: C) -> Result<T, ApiError<C>>
+    fn wrap_api_error(self, code: C) -> Result<T, ApiError<C>>
     where
         C: Into<ApiError<C>>,
     {
-        self.into_std().wrap_api_code(code)
+        self.into_std().wrap_api_error(code)
     }
 
     #[track_caller]
@@ -186,21 +214,21 @@ where
     }
 
     #[track_caller]
-    fn wrap_api_error_and_message(
+    fn wrap_api_code_and_message(
         self,
         code: C,
         message: impl Into<std::borrow::Cow<'static, str>>,
     ) -> Result<T, ApiError<C>> {
-        self.into_std().wrap_api_error_and_message(code, message)
+        self.into_std().wrap_api_code_and_message(code, message)
     }
 
     #[track_caller]
-    fn wrap_api_error_with<F, M>(self, f: F) -> Result<T, ApiError<C>>
+    fn wrap_api_code_with<F, M>(self, f: F) -> Result<T, ApiError<C>>
     where
         F: FnOnce() -> (C, M),
         M: Into<std::borrow::Cow<'static, str>>,
     {
-        self.into_std().wrap_api_error_with(f)
+        self.into_std().wrap_api_code_with(f)
     }
 }
 
@@ -209,39 +237,59 @@ pub trait WithErrorCode: Into<erris::Report> {
     ///
     /// Builds the error directly from the code, so a `#[message(...)]` declared on
     /// a `#[derive(ApiErrorCode)]` variant is **not** applied. Use
-    /// [`with_api_code`](Self::with_api_code) to pick the declared message up.
+    /// [`with_error_code`](Self::with_error_code) to pick the declared message up.
     #[track_caller]
-    fn with_error_code<C: ApiErrorCode>(self, code: C) -> ApiError<C> {
+    fn with_api_code<C: ApiErrorCode>(self, code: C) -> ApiError<C> {
         error(code).with_source(self.into())
     }
 
     /// Attach `code` to this report, applying the code's declared message.
     ///
     /// The `From<C> for ApiError<C>` counterpart of
-    /// [`with_error_code`](Self::with_error_code); see
-    /// [`WrapApiError::wrap_api_code`] for the rationale.
+    /// [`with_api_code`](Self::with_api_code); see
+    /// [`WrapApiError::wrap_api_error`] for the rationale.
     #[track_caller]
-    fn with_api_code<C: ApiErrorCode + Into<ApiError<C>>>(self, code: C) -> ApiError<C> {
+    fn with_error_code<C: ApiErrorCode + Into<ApiError<C>>>(self, code: C) -> ApiError<C> {
         code.into().with_source(self.into())
     }
 
     /// Attach `C`'s default code, applying that code's declared message and
     /// status.
     ///
-    /// The no-argument counterpart of [`with_api_code`](Self::with_api_code); see
+    /// The no-argument counterpart of [`with_error_code`](Self::with_error_code); see
     /// [`WrapApiError::wrap_api_error_default`] for the rationale.
     #[track_caller]
-    fn with_api_default_code<C: ApiErrorCode + Default + Into<ApiError<C>>>(self) -> ApiError<C> {
-        self.with_api_code(C::default())
+    fn with_error_default_code<C: ApiErrorCode + Default + Into<ApiError<C>>>(self) -> ApiError<C> {
+        self.with_error_code(C::default())
     }
 
+    #[track_caller]
+    fn with_api_code_and_message<C: ApiErrorCode>(
+        self,
+        code: C,
+        message: impl Into<std::borrow::Cow<'static, str>>,
+    ) -> ApiError<C> {
+        error(code).with_message(message.into()).with_source(self.into())
+    }
+
+    /// Renamed during the transition period; kept as a deprecated wrapper so
+    /// downstream code keeps compiling with the old name and the same behaviour.
+    #[deprecated(since = "0.29.0", note = "renamed to `with_error_default_code`")]
+    #[track_caller]
+    fn with_api_default_code<C: ApiErrorCode + Default + Into<ApiError<C>>>(self) -> ApiError<C> {
+        self.with_error_default_code()
+    }
+
+    /// Renamed during the transition period; kept as a deprecated wrapper so
+    /// downstream code keeps compiling with the old name and the same behaviour.
+    #[deprecated(since = "0.29.0", note = "renamed to `with_api_code_and_message`")]
     #[track_caller]
     fn with_error_code_and_message<C: ApiErrorCode>(
         self,
         code: C,
         message: impl Into<std::borrow::Cow<'static, str>>,
     ) -> ApiError<C> {
-        error(code).with_message(message.into()).with_source(self.into())
+        self.with_api_code_and_message(code, message)
     }
 }
 

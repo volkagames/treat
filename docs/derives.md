@@ -62,7 +62,7 @@ field.
 **`#[status(N)]`** sets the transport HTTP status of a variant (`100..=599`, a
 value outside fails the build). The generated `From` applies it with
 `with_status`, so `.into()` and every `From`-based conversion
-(`ok_or_api_code`, `wrap_api_code`, `wrap_api_error_default`, `with_api_code`)
+(`ok_or_api_error`, `wrap_api_error`, `wrap_api_error_default`, `with_error_code`)
 carry it. As soon as one variant has `#[status]`, the derive also implements
 `ApiErrorStatus` for the enum, so `treat::error(code).with_code_status()` works
 too; a variant without the attribute maps to `DEFAULT_ERROR_STATUS` (`200`, or

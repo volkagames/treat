@@ -29,7 +29,7 @@ impl<C: ApiErrorCode> ApiError<C> {
     /// into the payload — here the chain *is* the list.
     ///
     /// A cause that is **not** an `ApiError` (an `erris::Report` from
-    /// `wrap_api_error`, `?` on a foreign error, ...) carries no `code`, so it
+    /// `wrap_api_code`, `?` on a foreign error, ...) carries no `code`, so it
     /// cannot become a list entry of its own. Dropping it would make verbose mode
     /// a silent no-op for the most common way a cause is attached, so such text
     /// is appended to the message of the nearest `ApiError` above it, separated

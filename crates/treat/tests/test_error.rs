@@ -11,7 +11,7 @@ fn test_api_error_clone() {
         .with_message("message error")
         .with_err(treat::error("bar_err"))
         .with_err(treat::error("baz_err"))
-        .with_error_code("err_code");
+        .with_api_code("err_code");
 
     let err2 = err.clone();
 
@@ -22,9 +22,9 @@ fn test_api_error_clone() {
 fn test_api_error_chain_len() {
     let err = erris::Result::Err(erris::report!("root error"))
         .wrap_report("just report")
-        .wrap_api_error_and_message("api error", "and message")
+        .wrap_api_code_and_message("api error", "and message")
         .wrap_report_with(|| treat::error("api error in callback"))
-        .wrap_api_error("just api error")
+        .wrap_api_code("just api error")
         .map_err(|e| e.with_verbose());
 
     let resp: treat::ApiResponse = err.into();
@@ -40,7 +40,7 @@ fn test_api_error_chain() {
     {
         let err = erris::report!(treat::error("foo_err"));
         // full cause chain is opt-in via verbose mode
-        let resp: treat::ApiResponse = Err(err).wrap_api_error("err_code").map_err(|e| e.with_verbose()).into();
+        let resp: treat::ApiResponse = Err(err).wrap_api_code("err_code").map_err(|e| e.with_verbose()).into();
 
         println!("resp {resp:?}");
         assert_eq!(resp.errors.len(), 2);
@@ -66,7 +66,7 @@ fn test_api_error_chain() {
 
     {
         fn a() -> erris::Result<()> {
-            Ok(b().wrap_api_error("a_err")?)
+            Ok(b().wrap_api_code("a_err")?)
         }
 
         fn b() -> erris::Result<()> {
@@ -85,7 +85,7 @@ fn test_api_error_chain() {
             Err(treat::error("error_code").with_message("z_message").into())
         }
 
-        let err = a().wrap_api_error("api error").map_err(|e| e.with_verbose());
+        let err = a().wrap_api_code("api error").map_err(|e| e.with_verbose());
         println!("err: {err:?}");
         let resp: treat::ApiResponse = err.into();
         println!("res: {resp:?}");

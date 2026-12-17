@@ -59,10 +59,10 @@ fn a_hop_on_the_raise_line_is_not_recorded() {
     }
     assert!(hop_lines(&raised_inline().unwrap_err()).is_empty());
 
-    // `wrap_api_error` hands back a std `Result`; its `?` is on the line the
+    // `wrap_api_code` hands back a std `Result`; its `?` is on the line the
     // `ApiError` was built on.
     fn wrapped() -> ApiResult<u32> {
-        let n = erris::tracked::Err(erris::report!("boom")).wrap_api_error(Code::Internal)?;
+        let n = erris::tracked::Err(erris::report!("boom")).wrap_api_code(Code::Internal)?;
         Ok(n)
     }
     let e = wrapped().unwrap_err();

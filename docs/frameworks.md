@@ -15,7 +15,7 @@ use treat::prelude::*;
 
 #[get("/users/{id}")]
 async fn get_user(id: web::Path<u64>) -> Result<ApiResponse<String>, ApiError> {
-    let name = find_user(*id).ok_or_api_error("user_not_found")?;
+    let name = find_user(*id).ok_or_api_code("user_not_found")?;
     Ok(success(name))
 }
 
@@ -45,7 +45,7 @@ use axum::{routing::get, extract::Path, Router};
 use treat::prelude::*;
 
 async fn get_user(Path(id): Path<u64>) -> Result<ApiResponse<String>, ApiError> {
-    let name = find_user(id).ok_or_api_error("user_not_found")?;
+    let name = find_user(id).ok_or_api_code("user_not_found")?;
     Ok(success(name))
 }
 
@@ -97,7 +97,7 @@ use treat::prelude::*;
 
 #[handler]
 async fn get_user(Path(id): Path<u64>) -> poem::Result<ApiResponse<String>> {
-    let name = find_user(id).ok_or_api_error("user_not_found")?; // ApiError -> poem::Error
+    let name = find_user(id).ok_or_api_code("user_not_found")?; // ApiError -> poem::Error
     Ok(success(name))
 }
 

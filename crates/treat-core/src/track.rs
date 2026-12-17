@@ -91,7 +91,7 @@ where
 /// `axum` turns on) such a result is an axum response.
 ///
 /// A `?` on the line the error was raised on — `error(..)?`,
-/// `.wrap_api_error(..)?` — adds no second frame.
+/// `.wrap_api_code(..)?` — adds no second frame.
 #[cfg(feature = "tracked")]
 impl<C: ApiErrorCode> erris::tracked::TrackedError for ApiError<C> {
     #[track_caller]

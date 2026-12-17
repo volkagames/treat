@@ -38,7 +38,7 @@ fn hop_lines<C: treat::ApiErrorCode>(e: &ApiError<C>) -> Vec<u32> {
 const RAISE: u32 = line!() + 3;
 /// A failure with a cause (the `Report` it wraps) and a `meta` entry.
 fn raise(code: ErrorCode) -> ServiceResult<u32> {
-    let n = erris::tracked::Err(erris::report!("db: no row")).wrap_api_error(code)?;
+    let n = erris::tracked::Err(erris::report!("db: no row")).wrap_api_code(code)?;
     Ok(n)
 }
 

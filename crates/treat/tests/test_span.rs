@@ -89,7 +89,7 @@ fn a_code_named_by_the_extensions_keeps_its_causes_span() {
 
         let naming = tracing::info_span!("naming");
         let named = naming
-            .in_scope(|| failed.wrap_api_error("no_disk_space"))
+            .in_scope(|| failed.wrap_api_code("no_disk_space"))
             .expect_err("it failed");
         assert_eq!(named.span().id(), raising.id());
     });

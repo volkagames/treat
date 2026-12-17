@@ -16,7 +16,7 @@
 //! use treat::prelude::*;
 //!
 //! fn get_user(id: u64) -> Result<ApiResponse<String>, ApiError> {
-//!     let name = lookup(id).ok_or_api_error("user_not_found")?;
+//!     let name = lookup(id).ok_or_api_code("user_not_found")?;
 //!     Ok(success(name))
 //! }
 //!
@@ -38,15 +38,15 @@
 //!
 //! | You have | Extension | Methods |
 //! |----------|-----------|---------|
-//! | `Option<T>` / `bool` | [`OkOrError`] | `ok_or_api_error`, `ok_or_api_error_with_message` |
-//! | `Result<T, E: Error>` | [`WrapApiError`] | `wrap_api_error`, `wrap_api_error_and_message`, `wrap_api_error_with` |
-//! | an [`erris::Report`] | [`WithErrorCode`] | `with_error_code`, `with_error_code_and_message` |
+//! | `Option<T>` / `bool` | [`OkOrError`] | `ok_or_api_code`, `ok_or_api_code_with_message` |
+//! | `Result<T, E: Error>` | [`WrapApiError`] | `wrap_api_code`, `wrap_api_code_and_message`, `wrap_api_code_with` |
+//! | an [`erris::Report`] | [`WithErrorCode`] | `with_api_code`, `with_api_code_and_message` |
 //!
 //! ```
 //! use treat::prelude::*;
 //!
 //! fn parse_port(raw: &str) -> Result<ApiResponse<u16>, ApiError> {
-//!     let port = raw.parse::<u16>().wrap_api_error("bad_port")?; // std error kept as source
+//!     let port = raw.parse::<u16>().wrap_api_code("bad_port")?; // std error kept as source
 //!     Ok(success(port))
 //! }
 //! # assert_eq!(*parse_port("x").expect_err("e").code(), "bad_port");

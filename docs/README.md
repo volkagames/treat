@@ -25,8 +25,8 @@ solve real problems in an application. For the API reference see
 use treat::prelude::*;
 
 async fn get_user(id: u64) -> Result<ApiResponse<User>, ApiError> {
-    let user = db::find(id).ok_or_api_error("user_not_found")?;   // Option -> ApiError
-    let user = user.load_profile().wrap_api_error("profile_unavailable")?; // Result -> ApiError
+    let user = db::find(id).ok_or_api_code("user_not_found")?;   // Option -> ApiError
+    let user = user.load_profile().wrap_api_code("profile_unavailable")?; // Result -> ApiError
     Ok(success(user))
 }
 ```

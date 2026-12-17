@@ -153,14 +153,14 @@ fn with_source_status_never_overrides_an_explicit_status() {
 fn bool_guard_yields_unit() {
     use treat::OkOrError;
 
-    let allowed: Result<(), _> = true.ok_or_api_error("forbidden");
+    let allowed: Result<(), _> = true.ok_or_api_code("forbidden");
     assert_eq!(allowed.expect("allowed"), ());
 
-    let denied = false.ok_or_api_error("forbidden").expect_err("denied");
+    let denied = false.ok_or_api_code("forbidden").expect_err("denied");
     assert_eq!(*denied.code(), "forbidden");
 
     let with_message = false
-        .ok_or_api_error_with_message("forbidden", "not allowed")
+        .ok_or_api_code_with_message("forbidden", "not allowed")
         .expect_err("denied");
     assert_eq!(
         with_message.message().map(|m| m.to_string()),
@@ -174,7 +174,7 @@ fn bool_guard_composes_with_question_mark() {
     use treat::{ApiError, ApiResponse, OkOrError};
 
     fn handler(is_owner: bool) -> Result<ApiResponse<u8>, ApiError> {
-        is_owner.ok_or_api_error("forbidden")?;
+        is_owner.ok_or_api_code("forbidden")?;
         Ok(success(1))
     }
 

@@ -23,20 +23,20 @@ fn failed() -> erris::TrackedResult<u32> {
 #[test]
 fn ok_passes_through() {
     let ok: erris::TrackedResult<u32> = Ok(1);
-    assert_eq!(ok.wrap_api_error(Code::Internal).expect("ok"), 1);
+    assert_eq!(ok.wrap_api_code(Code::Internal).expect("ok"), 1);
 }
 
 #[test]
-fn wrap_api_error_keeps_the_report_as_source() {
-    let e = failed().wrap_api_error(Code::Internal).expect_err("err");
+fn wrap_api_code_keeps_the_report_as_source() {
+    let e = failed().wrap_api_code(Code::Internal).expect_err("err");
     assert!(matches!(e.code(), Code::Internal));
-    assert!(e.message().is_none(), "wrap_api_error does not apply #[message]");
+    assert!(e.message().is_none(), "wrap_api_code does not apply #[message]");
     assert_eq!(e.source().map(ToString::to_string).as_deref(), Some("boom"));
 }
 
 #[test]
-fn wrap_api_code_applies_the_declared_message() {
-    let e = failed().wrap_api_code(Code::Internal).expect_err("err");
+fn wrap_api_error_applies_the_declared_message() {
+    let e = failed().wrap_api_error(Code::Internal).expect_err("err");
     assert_eq!(
         e.message().map(|m| m.as_ref()),
         Some("the request could not be completed")
@@ -48,14 +48,14 @@ fn wrap_api_code_applies_the_declared_message() {
 }
 
 #[test]
-fn wrap_api_error_and_message_and_with() {
+fn wrap_api_code_and_message_and_with() {
     let e = failed()
-        .wrap_api_error_and_message(Code::Internal, "custom")
+        .wrap_api_code_and_message(Code::Internal, "custom")
         .expect_err("err");
     assert_eq!(e.message().map(|m| m.as_ref()), Some("custom"));
 
     let e = failed()
-        .wrap_api_error_with(|| (Code::Internal, "lazy"))
+        .wrap_api_code_with(|| (Code::Internal, "lazy"))
         .expect_err("err");
     assert_eq!(e.message().map(|m| m.as_ref()), Some("lazy"));
 }
@@ -64,7 +64,7 @@ fn wrap_api_error_and_message_and_with() {
 #[test]
 fn reports_the_caller_location() {
     let expected_line = line!() + 1;
-    let e = failed().wrap_api_error(Code::Internal).expect_err("err");
+    let e = failed().wrap_api_code(Code::Internal).expect_err("err");
 
     let location = ApiErrorHandler::location(&e);
     assert_eq!(location.line(), expected_line);
