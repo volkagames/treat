@@ -22,6 +22,9 @@ treat-core = { workspace = true, features = ["axum"] }
 # For the `RequestId` an upstream `TraceLayer` puts in the request extensions.
 # This crate only reads it — it never generates one of its own.
 treat-tower = { workspace = true }
+# Renders the borrowed `RequestId` into a fixed-size buffer for a span field,
+# without a per-request `String`. The same version treat-tower carries.
+uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 axum = "0.8"

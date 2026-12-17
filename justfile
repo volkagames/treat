@@ -18,7 +18,7 @@ lint:
     cargo fmt --all --check -- --unstable-features --error-on-unformatted
     cargo check
     cargo workspace-lints
-    cargo clippy
+    cargo clippy --all-targets
     cargo sort -c -w
     cargo machete
     # Last on purpose: a single advisory used to fail-fast and hide every

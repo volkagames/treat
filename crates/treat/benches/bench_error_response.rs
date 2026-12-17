@@ -42,6 +42,24 @@ fn bench_serialize_only(c: &mut Criterion) {
     });
 }
 
+/// The envelope build alone (`into_api_response`), matching whichever branch
+/// the body bench takes — `collect_messages` under verbose, `to_error_message`
+/// otherwise — so `body` minus this is the serialization cost in both modes.
+fn bench_envelope_only(c: &mut Criterion) {
+    let err = realistic();
+    c.bench_function("body: into_api_response (envelope only)", |b| {
+        b.iter(|| {
+            let envelope = black_box(&err).into_api_response::<()>();
+            black_box(envelope);
+        });
+    });
+}
+
+// Two cfg'd versions of each framework bench: the group must exist at every
+// feature combination for `criterion_main!` to list it, and the disabled
+// version must not leave `c` unused (the workspace builds with `-D warnings`).
+#[cfg(not(feature = "actix"))]
+fn bench_actix_error_response(_c: &mut Criterion) {}
 #[cfg(feature = "actix")]
 fn bench_actix_error_response(c: &mut Criterion) {
     use actix_web::ResponseError;
@@ -55,6 +73,8 @@ fn bench_actix_error_response(c: &mut Criterion) {
     });
 }
 
+#[cfg(not(feature = "axum"))]
+fn bench_axum_into_response(_c: &mut Criterion) {}
 #[cfg(feature = "axum")]
 fn bench_axum_into_response(c: &mut Criterion) {
     use axum::response::IntoResponse;
@@ -68,6 +88,8 @@ fn bench_axum_into_response(c: &mut Criterion) {
     });
 }
 
+#[cfg(not(feature = "poem"))]
+fn bench_poem_as_response(_c: &mut Criterion) {}
 #[cfg(feature = "poem")]
 fn bench_poem_as_response(c: &mut Criterion) {
     use poem::error::ResponseError;
@@ -81,16 +103,9 @@ fn bench_poem_as_response(c: &mut Criterion) {
     });
 }
 
-criterion_group!(benches, bench_stash_only, bench_serialize_only);
-
-#[cfg(feature = "actix")]
+criterion_group!(benches, bench_stash_only, bench_envelope_only, bench_serialize_only);
 criterion_group!(actix_benches, bench_actix_error_response);
-#[cfg(feature = "axum")]
 criterion_group!(axum_benches, bench_axum_into_response);
-#[cfg(feature = "poem")]
 criterion_group!(poem_benches, bench_poem_as_response);
 
-#[cfg(all(feature = "actix", feature = "axum", feature = "poem"))]
 criterion_main!(benches, actix_benches, axum_benches, poem_benches);
-#[cfg(not(all(feature = "actix", feature = "axum", feature = "poem")))]
-criterion_main!(benches);

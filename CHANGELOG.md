@@ -41,7 +41,17 @@ Notable changes to `treat`. Versions follow [Semantic Versioning](https://semver
 
 ### Fixed
 
-- **`just lint` runs `cargo deny` last.** A single advisory used to
-  fail-fast the recipe and hide every other check's output; the ordering
-  now lets fmt, check, workspace-lints, clippy, sort and machete report
-  first, with deny still failing the recipe.
+- **`just lint` runs `cargo deny` last** and its `clippy` covers
+  `--all-targets`. A single advisory used to fail-fast the recipe and hide
+  every other check's output; the ordering now lets fmt, check,
+  workspace-lints, clippy, sort and machete report first, with deny still
+  failing the recipe. Benches and tests join the clippy gate, which bare
+  `cargo clippy` never built.
+
+- **The logging layer no longer allocates a `String` per request for the
+  `request_id` span field.** A hyphenated UUID renders into a fixed-size
+  buffer, so the field records a borrowed `str`.
+
+- **The framework benches run at any feature combination.** They used to
+  need actix, axum and poem on at once, so a run with a single feature
+  silently skipped that feature's bench.

@@ -71,7 +71,10 @@ pub fn root_span_on_request_start<ReqBody>(request: &Request<ReqBody>) -> Span {
 /// [`TraceLayer`]: treat_tower::TraceLayer
 pub fn record_request_id<ReqBody>(span: &Span, request: &Request<ReqBody>) {
     if let Some(value) = request.extensions().get::<RequestId>() {
-        span.record("request_id", value.to_string());
+        // A hyphenated UUID renders into a fixed-size buffer, so the field
+        // records a borrowed `str` — no per-request `String` allocation.
+        let mut buffer = uuid::Uuid::encode_buffer();
+        span.record("request_id", value.hyphenated().encode_lower(&mut buffer));
     }
 }
 
